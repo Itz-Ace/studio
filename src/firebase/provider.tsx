@@ -4,8 +4,6 @@ import {
   useContext,
   ReactNode,
   useMemo,
-  useState,
-  useEffect,
 } from 'react';
 import { FirebaseApp } from 'firebase/app';
 import { Auth } from 'firebase/auth';
@@ -16,17 +14,12 @@ type FirebaseContextType = {
   app: FirebaseApp;
   auth: Auth;
   firestore: Firestore;
-} | null;
+};
 
-const FirebaseContext = createContext<FirebaseContextType>(null);
+const FirebaseContext = createContext<FirebaseContextType | null>(null);
 
 export const FirebaseProvider = ({ children }: { children: ReactNode }) => {
-  const [firebase, setFirebase] = useState<FirebaseContextType>(null);
-
-  useEffect(() => {
-    const instances = initializeFirebase();
-    setFirebase(instances);
-  }, []);
+  const firebase = useMemo(() => initializeFirebase(), []);
 
   return (
     <FirebaseContext.Provider value={firebase}>

@@ -1,21 +1,10 @@
 'use client';
 import { ReactNode } from 'react';
-import {
-  FirebaseProvider,
-  useFirebase,
-  useFirebaseApp,
-  useFirestore,
-  useAuth,
-} from './provider';
+import { FirebaseProvider } from './provider';
+
+// Re-export hooks for convenience
+export { useFirebase, useFirebaseApp, useFirestore, useAuth, useMemoFirebase } from './provider';
 
 export function FirebaseClientProvider({ children }: { children: ReactNode }) {
-  const firebase = useFirebase();
-
-  if (!firebase) {
-    return <FirebaseProvider>{children}</FirebaseProvider>;
-  }
-
-  return <>{children}</>;
+  return <FirebaseProvider>{children}</FirebaseProvider>;
 }
-
-export { useFirebase, useFirebaseApp, useFirestore, useAuth };
