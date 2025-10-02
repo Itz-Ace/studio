@@ -1,5 +1,6 @@
 "use client";
 
+import { use } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,9 +14,10 @@ import { classes, getInstructorName } from "@/lib/mock-data";
 import { notFound } from "next/navigation";
 import { Clock, MapPin, User, Camera } from "lucide-react";
 
-export default function StudentCheckInPage({ params }: { params: { classId: string } }) {
+export default function StudentCheckInPage({ params }: { params: Promise<{ classId: string }> }) {
   const { toast } = useToast();
-  const aClass = classes.find(c => c.id === params.classId);
+  const { classId } = use(params);
+  const aClass = classes.find(c => c.id === classId);
 
   if (!aClass) {
     notFound();
