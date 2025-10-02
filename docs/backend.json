@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "user": {
+      "title": "User",
+      "description": "A user of the application.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The user's unique ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's full name."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "Instructor",
+            "Student"
+          ]
+        },
+        "avatarUrl": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "name",
+        "role"
+      ]
+    },
+    "class": {
+      "title": "Class",
+      "description": "A class offered by an instructor.",
+      "type": "object",
+      "properties": {
+        "class_code": {
+          "type": "string"
+        },
+        "class_name": {
+          "type": "string"
+        },
+        "instructor_id": {
+          "type": "string"
+        },
+        "geofence_lat": {
+          "type": "number"
+        },
+        "geofence_lon": {
+          "type": "number"
+        },
+        "geofence_radius_meters": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "class_code",
+        "class_name",
+        "instructor_id"
+      ]
+    },
+    "enrollment": {
+      "title": "Enrollment",
+      "description": "Maps a student to a class.",
+      "type": "object",
+      "properties": {
+        "student_id": {
+          "type": "string"
+        },
+        "class_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "student_id",
+        "class_id"
+      ]
+    },
+    "attendanceLog": {
+      "title": "Attendance Log",
+      "description": "A log of a student's attendance for a class.",
+      "type": "object",
+      "properties": {
+        "student_id": {
+          "type": "string"
+        },
+        "class_id": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "checkin_method": {
+          "type": "string",
+          "enum": [
+            "Face",
+            "GPS",
+            "Manual",
+            "Acoustic"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Present",
+            "Late",
+            "Absent"
+          ]
+        }
+      },
+      "required": [
+        "student_id",
+        "class_id",
+        "timestamp",
+        "status"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/user"
+      },
+      "description": "Stores user profile information."
+    },
+    "/classes/{classId}": {
+      "schema": {
+        "$ref": "#/entities/class"
+      },
+      "description": "Stores information about classes."
+    },
+    "/classes/{classId}/enrollments/{enrollmentId}": {
+      "schema": {
+        "$ref": "#/entities/enrollment"
+      },
+      "description": "Subcollection for enrollments in a class."
+    },
+    "/classes/{classId}/attendanceLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/attendanceLog"
+      },
+      "description": "Subcollection for attendance logs in a class."
+    }
+  }
+}
