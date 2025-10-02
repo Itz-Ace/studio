@@ -1,120 +1,109 @@
 /**
- * @fileoverview Firestore Security Rules for the application.
+ * @fileoverview Firestore Security Rules for Prototyping.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for user profiles
- * and instructor-ownership for class data. Enrollment and attendance
- * logs are secured based on class membership. All write operations are
- * protected by authorization checks, and data validation is relaxed to
- * allow for rapid prototyping.
+ * This ruleset prioritizes security by strictly controlling data access based on user roles and ownership,
+ * while maintaining flexibility in data shapes for rapid prototyping.  Schema validation is intentionally relaxed.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles.
- * - /classes/{classId}: Stores information about classes, owned by instructors.
- * - /classes/{classId}/enrollments/{enrollmentId}: Stores enrollment records for each class.
- * - /classes/{classId}/attendanceLogs/{logId}: Stores attendance logs for each class.
+ * - `/users/{userId}`: Stores individual user profiles.  Each user can only access their own profile.
+ * - `/classes/{classId}`: Stores information about classes.
+ * - `/classes/{classId}/enrollments/{enrollmentId}`: Stores enrollment information for students in classes.
+ * - `/classes/{classId}/attendanceLogs/{logId}`: Stores attendance logs for students in classes.
  *
  * Key Security Decisions:
- * - Users can only read and write their own profile data.
- * - Instructors can create, read, update, and delete classes they own.
- * - Only enrolled students can create attendance logs for a class.
- * - No listing of user profiles is allowed for privacy.
+ * - Users can only read and write their own user document.
+ * - Listing users is not allowed.
+ * - Class creation and modification is only allowed by instructors.
+ * - Enrollments can only be created by instructors for a given class.
+ * - Attendance logs can only be created for existing enrollments.
  *
  * Denormalization for Authorization:
- * - Classes store the `instructor_id` directly on the document, enabling
- *   easy ownership checks without additional reads.
+ *  The `class` documents have an `instructor_id` field to enable instructor-based access control.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secure user profiles.
+     * @description Allows users to read and write their own user document.
      * @path /users/{userId}
-     * @allow (create) Authenticated user can create their own profile.
-     * @allow (get, update, delete) Authenticated user can read and modify their own profile.
-     * @deny (create) Creating a profile with a mismatched user ID.
-     * @deny (get, update, delete) Accessing another user's profile.
-     * @principle Enforces document ownership for writes.
+     * @allow (get, create, update, delete) if the user's UID matches the document ID.
+     * @deny (get, create, update, delete) if the user's UID does not match the document ID.
+     * @principle Enforces document ownership for reads and writes.
      */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
-
       function isExistingOwner(userId) {
-        return isOwner(userId) && exists(resource);
+          return isOwner(userId) && exists(resource);
       }
-
       allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == request.auth.uid;
-      allow update: if isExistingOwner(userId) && request.resource.data.uid == request.auth.uid;
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Secure class data.
+     * @description Allows instructors to create, read, update, and delete classes.
      * @path /classes/{classId}
-     * @allow (create) Instructor can create a class with their ID.
-     * @allow (get, list) Anyone can read the list of classes.
-     * @allow (update, delete) Only the instructor who created the class can update or delete it.
-     * @deny (create) Creating a class with a mismatched instructor ID.
-     * @deny (update, delete) Updating or deleting a class not owned by the user.
-     * @principle Enforces document ownership for writes. Allows public read access.
+     * @allow (create) if the user is an instructor and the instructor_id matches the user's UID.
+     * @allow (get, list) if true.
+     * @allow (update, delete) if the user is an instructor and the instructor_id matches the user's UID.
+     * @deny (create, update, delete) if the user is not an instructor or the instructor_id does not match the user's UID.
+     * @principle Enforces instructor-only access for class management.
      */
     match /classes/{classId} {
-      function isSignedIn() {
-        return request.auth != null;
+      function isInstructor(instructorId) {
+        return request.auth.uid == instructorId;
       }
-
-      function isOwner() {
+      function isExistingInstructor(classId) {
         return resource.data.instructor_id == request.auth.uid;
       }
-
-      function isCreatingOwner() {
-        return request.auth.uid == request.resource.data.instructor_id;
-      }
-
-      function isExistingOwner() {
-        return isOwner() && exists(resource);
-      }
-
       allow get, list: if true;
-      allow create: if isSignedIn() && isCreatingOwner();
-      allow update: if isSignedIn() && isExistingOwner();
-      allow delete: if isSignedIn() && isExistingOwner();
+      allow create: if request.resource.data.instructor_id == request.auth.uid;
+      allow update: if isInstructor(resource.data.instructor_id);
+      allow delete: if isInstructor(resource.data.instructor_id);
     }
 
     /**
-     * @description Secure enrollments subcollection.
+     * @description Allows instructors to create enrollments for their classes.
      * @path /classes/{classId}/enrollments/{enrollmentId}
-     * @allow (create) Anyone can enroll to the class.
-     * @allow (get, list) Anyone can read enrollments in the class.
-     * @allow (update, delete) No updates or deletes allowed.
-     * @deny (update, delete) No updates or deletes allowed.
+     * @allow (create) if the user is an instructor of the class.
+     * @allow (get, list) if true.
+     * @deny (create) if the user is not an instructor of the class.
+     * @principle Enforces instructor-only access for enrollment management.
      */
     match /classes/{classId}/enrollments/{enrollmentId} {
-      allow get, list, create: if true;
-      allow update, delete: if false;
+      function isInstructorOfClass(classId) {
+        return get(/databases/$(database)/documents/classes/$(classId)).data.instructor_id == request.auth.uid;
+      }
+        function isExistingInstructorOfClass(classId) {
+            return isInstructorOfClass(classId) && exists(resource);
+        }
+      allow get, list: if true;
+      allow create: if isInstructorOfClass(classId);
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Secure attendance logs subcollection.
+     * @description Allows creation of attendance logs.
      * @path /classes/{classId}/attendanceLogs/{logId}
-     * @allow (create) Only enrolled students can create attendance logs for the class.
-     * @allow (get, list) Anyone can view the attendance log
-     * @allow (update, delete) No updates or deletes allowed.
-     * @deny (update, delete) No updates or deletes allowed.
      */
     match /classes/{classId}/attendanceLogs/{logId} {
-        allow get, list: if true;
-        allow create: if request.auth != null;
-      allow update, delete: if false;
+        function isEnrolled(classId, studentId) {
+          return exists(/databases/$(database)/documents/classes/$(classId)/enrollments/$(studentId));
+        }
+        function classExists(classId){
+            return exists(/databases/$(database)/documents/classes/$(classId));
+        }
+      allow get, list: if true;
+      allow create: if classExists(classId) && isEnrolled(classId, request.resource.data.student_id);
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }
