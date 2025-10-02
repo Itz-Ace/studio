@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { StatCard } from '@/components/ui/stat-card';
-import { Check, X, Clock, Users, CalendarPlay } from 'lucide-react';
+import { Check, X, Clock, Users, CalendarPlus } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 
@@ -62,7 +62,7 @@ export default function LiveAttendanceClient({ aClass, initialStudents }: LiveAt
           <p className="text-muted-foreground">Live Attendance for {new Date().toLocaleDateString()}</p>
         </div>
         <Button onClick={handleNewSession}>
-          <CalendarPlay className="mr-2 h-4 w-4" />
+          <CalendarPlus className="mr-2 h-4 w-4" />
           Start New Attendance Session
         </Button>
       </header>
