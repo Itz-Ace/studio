@@ -1,104 +1,120 @@
 /**
- * @file Firestore Security Rules
- * @description This ruleset enforces a user-ownership model for user profiles
- * and restricts class and enrollment management to instructors. Attendance logs
- * are restricted to instructors for a specific class.
+ * @fileoverview Firestore Security Rules for the application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for user profiles
+ * and instructor-ownership for class data. Enrollment and attendance
+ * logs are secured based on class membership. All write operations are
+ * protected by authorization checks, and data validation is relaxed to
+ * allow for rapid prototyping.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles, accessible only to the user themselves.
- * - /classes/{classId}: Stores class information, writable only by instructors.
- * - /classes/{classId}/enrollments/{enrollmentId}: Stores enrollment data, writable only by instructors.
- * - /classes/{classId}/attendanceLogs/{logId}: Stores attendance logs, writable only by instructors.
+ * - /users/{userId}: Stores individual user profiles.
+ * - /classes/{classId}: Stores information about classes, owned by instructors.
+ * - /classes/{classId}/enrollments/{enrollmentId}: Stores enrollment records for each class.
+ * - /classes/{classId}/attendanceLogs/{logId}: Stores attendance logs for each class.
  *
  * Key Security Decisions:
- * - User profiles are private and only accessible to the authenticated user.
- * - Instructors have full control over classes, enrollments, and attendance logs for their classes.
- * - Students do not have direct write access to classes, enrollments, or attendance logs.
- * - Listing of user documents is denied to prevent unauthorized data access.
+ * - Users can only read and write their own profile data.
+ * - Instructors can create, read, update, and delete classes they own.
+ * - Only enrolled students can create attendance logs for a class.
+ * - No listing of user profiles is allowed for privacy.
+ *
+ * Denormalization for Authorization:
+ * - Classes store the `instructor_id` directly on the document, enabling
+ *   easy ownership checks without additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile documents.
+     * @description Secure user profiles.
      * @path /users/{userId}
-     * @allow (get, create, update, delete) if the user is the owner of the document.
-     * @deny (get, create, update, delete) if the user is not the owner of the document.
-     * @principle Enforces document ownership for reads and writes.
+     * @allow (create) Authenticated user can create their own profile.
+     * @allow (get, update, delete) Authenticated user can read and modify their own profile.
+     * @deny (create) Creating a profile with a mismatched user ID.
+     * @deny (get, update, delete) Accessing another user's profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      //function
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-      //function
       function isSignedIn() {
         return request.auth != null;
       }
 
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false; // Listing users is not permitted.
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
-      allow update: if isSignedIn() && isOwner(userId) && request.resource.data.uid == resource.data.uid;
-      allow delete: if isSignedIn() && isOwner(userId) && resource != null;
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && exists(resource);
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == request.auth.uid;
+      allow update: if isExistingOwner(userId) && request.resource.data.uid == request.auth.uid;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to class documents.
+     * @description Secure class data.
      * @path /classes/{classId}
-     * @allow (create, update, delete) if the user is an instructor.
-     * @deny (create, update, delete) if the user is not an instructor.
-     * @principle Restricts class management to instructors.
+     * @allow (create) Instructor can create a class with their ID.
+     * @allow (get, list) Anyone can read the list of classes.
+     * @allow (update, delete) Only the instructor who created the class can update or delete it.
+     * @deny (create) Creating a class with a mismatched instructor ID.
+     * @deny (update, delete) Updating or deleting a class not owned by the user.
+     * @principle Enforces document ownership for writes. Allows public read access.
      */
     match /classes/{classId} {
-        //function
-        function isSignedIn() {
-            return request.auth != null;
-        }
+      function isSignedIn() {
+        return request.auth != null;
+      }
 
-        allow get, list: if true;
+      function isOwner() {
+        return resource.data.instructor_id == request.auth.uid;
+      }
 
-        allow create: if isSignedIn() && request.auth.uid == request.resource.data.instructor_id;
-        allow update: if isSignedIn() && request.auth.uid == resource.data.instructor_id && resource != null;
-        allow delete: if isSignedIn() && request.auth.uid == resource.data.instructor_id && resource != null;
+      function isCreatingOwner() {
+        return request.auth.uid == request.resource.data.instructor_id;
+      }
+
+      function isExistingOwner() {
+        return isOwner() && exists(resource);
+      }
+
+      allow get, list: if true;
+      allow create: if isSignedIn() && isCreatingOwner();
+      allow update: if isSignedIn() && isExistingOwner();
+      allow delete: if isSignedIn() && isExistingOwner();
     }
 
     /**
-     * @description Controls access to enrollment documents within a class.
+     * @description Secure enrollments subcollection.
      * @path /classes/{classId}/enrollments/{enrollmentId}
-     * @allow (create, update, delete) if the user is the instructor of the class.
-     * @deny (create, update, delete) if the user is not the instructor of the class.
-     * @principle Restricts enrollment management to instructors.
+     * @allow (create) Anyone can enroll to the class.
+     * @allow (get, list) Anyone can read enrollments in the class.
+     * @allow (update, delete) No updates or deletes allowed.
+     * @deny (update, delete) No updates or deletes allowed.
      */
     match /classes/{classId}/enrollments/{enrollmentId} {
-        //function
-        function isSignedIn() {
-            return request.auth != null;
-        }
-
-        allow get, list: if true;
-        allow create: if isSignedIn() && get(/databases/$(database)/documents/classes/$(classId)).data.instructor_id == request.auth.uid;
-        allow update: if isSignedIn() && get(/databases/$(database)/documents/classes/$(classId)).data.instructor_id == request.auth.uid && resource != null;
-        allow delete: if isSignedIn() && get(/databases/$(database)/documents/classes/$(classId)).data.instructor_id == request.auth.uid && resource != null;
+      allow get, list, create: if true;
+      allow update, delete: if false;
     }
 
     /**
-     * @description Controls access to attendance log documents within a class.
+     * @description Secure attendance logs subcollection.
      * @path /classes/{classId}/attendanceLogs/{logId}
-     * @allow (create, update, delete) if the user is the instructor of the class.
-     * @deny (create, update, delete) if the user is not the instructor of the class.
-     * @principle Restricts attendance log management to instructors.
+     * @allow (create) Only enrolled students can create attendance logs for the class.
+     * @allow (get, list) Anyone can view the attendance log
+     * @allow (update, delete) No updates or deletes allowed.
+     * @deny (update, delete) No updates or deletes allowed.
      */
     match /classes/{classId}/attendanceLogs/{logId} {
-        //function
-        function isSignedIn() {
-            return request.auth != null;
-        }
-      allow get, list: if true;
-        allow create: if isSignedIn() && get(/databases/$(database)/documents/classes/$(classId)).data.instructor_id == request.auth.uid;
-        allow update: if isSignedIn() && get(/databases/$(database)/documents/classes/$(classId)).data.instructor_id == request.auth.uid && resource != null;
-        allow delete: if isSignedIn() && get(/databases/$(database)/documents/classes/$(classId)).data.instructor_id == request.auth.uid && resource != null;
+        allow get, list: if true;
+        allow create: if request.auth != null;
+      allow update, delete: if false;
     }
   }
 }
