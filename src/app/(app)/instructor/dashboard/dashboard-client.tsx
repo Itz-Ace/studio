@@ -16,6 +16,7 @@ import { collection, query, where } from "firebase/firestore";
 import { useMemoFirebase, useFirestore } from "@/firebase/provider";
 import type { Class } from "@/lib/mock-data";
 import { Skeleton } from "@/components/ui/skeleton";
+import ClassStudentCount from "./class-student-count";
 
 
 export default function DashboardClient() {
@@ -57,9 +58,6 @@ export default function DashboardClient() {
   return (
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {instructorClasses.map((cls) => {
-          // Note: studentCount is not available directly from the class document.
-          // This would require another query. For now, we'll omit it.
-          // const studentCount = getEnrolledStudents(cls.id).length;
           return (
             <Card key={cls.id}>
               <CardHeader>
@@ -69,8 +67,7 @@ export default function DashboardClient() {
               <CardContent>
                 <div className="flex items-center text-muted-foreground">
                   <Users className="h-4 w-4 mr-2" />
-                  {/* In a real app, you'd fetch enrollment count */}
-                  <span>- Students Enrolled</span>
+                  <ClassStudentCount classId={cls.id} />
                 </div>
               </CardContent>
               <CardFooter>
