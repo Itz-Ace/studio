@@ -10,18 +10,21 @@ import { useFirestore } from '../provider';
 import { errorEmitter } from '../error-emitter';
 import { FirestorePermissionError } from '../errors';
 
-export function useCollection<T>(path: string): { data: T[]; loading: boolean } {
-  const firestore = useFirestore();
+export function useCollection<T>(query: Query | null): { data: T[]; loading: boolean } {
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!firestore) return;
+    if (!query) {
+      setData([]);
+      setLoading(false);
+      return;
+    }
 
     setLoading(true);
-    const collectionRef = collection(firestore, path);
+    
     const unsubscribe = onSnapshot(
-      collectionRef,
+      query,
       (snapshot) => {
         const newData = snapshot.docs.map((doc) => ({
           id: doc.id,
@@ -33,7 +36,7 @@ export function useCollection<T>(path: string): { data: T[]; loading: boolean } 
       async (error) => {
         console.error('Error fetching collection:', error);
         const permissionError = new FirestorePermissionError({
-          path: collectionRef.path,
+          path: 'collection', // Note: path is not easily available on a query, so we generalize.
           operation: 'list',
         });
         errorEmitter.emit('permission-error', permissionError);
@@ -42,7 +45,7 @@ export function useCollection<T>(path: string): { data: T[]; loading: boolean } 
     );
 
     return () => unsubscribe();
-  }, [firestore, path]);
+  }, [query]);
 
   return { data, loading };
 }
