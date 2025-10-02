@@ -1,22 +1,31 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { doc, onSnapshot, DocumentData } from 'firebase/firestore';
-import { useFirestore } from '../provider';
+import { doc, onSnapshot, DocumentData, DocumentReference } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '../provider';
 import { errorEmitter } from '../error-emitter';
 import { FirestorePermissionError } from '../errors';
 
 export function useDoc<T>(
-  path: string
+  path: string | null
 ): { data: T | null; loading: boolean } {
   const firestore = useFirestore();
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
+  
+  const docRef = useMemoFirebase(() => {
+    if (!firestore || !path) return null;
+    return doc(firestore, path);
+  }, [firestore, path]) as DocumentReference<DocumentData> | null;
+
 
   useEffect(() => {
-    if (!firestore) return;
+    if (!docRef) {
+      setData(null);
+      setLoading(false);
+      return;
+    }
 
     setLoading(true);
-    const docRef = doc(firestore, path);
     const unsubscribe = onSnapshot(
       docRef,
       (snapshot) => {
@@ -28,7 +37,7 @@ export function useDoc<T>(
         setLoading(false);
       },
       async (error) => {
-        console.error('Error fetching document:', error);
+        // This is the key change: we now emit a detailed error.
         const permissionError = new FirestorePermissionError({
           path: docRef.path,
           operation: 'get',
@@ -39,7 +48,7 @@ export function useDoc<T>(
     );
 
     return () => unsubscribe();
-  }, [firestore, path]);
+  }, [docRef]);
 
   return { data, loading };
 }

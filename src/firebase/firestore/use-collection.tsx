@@ -34,9 +34,10 @@ export function useCollection<T>(query: Query | null): { data: T[]; loading: boo
         setLoading(false);
       },
       async (error) => {
-        console.error('Error fetching collection:', error);
+        // This is the key change: we now emit a detailed error.
         const permissionError = new FirestorePermissionError({
-          path: 'collection', // Note: path is not easily available on a query, so we generalize.
+          // `query.path` is not a property. We'll generalize the path for list operations.
+          path: `collection query`,
           operation: 'list',
         });
         errorEmitter.emit('permission-error', permissionError);

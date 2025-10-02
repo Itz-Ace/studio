@@ -22,6 +22,8 @@ import {
 import { doc, setDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { FirebaseError } from "firebase/app";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 export default function SignupPage() {
   const [fullName, setFullName] = useState("");
@@ -68,14 +70,25 @@ export default function SignupPage() {
         displayName: fullName,
       });
 
-      // Create user document in Firestore
-      await setDoc(doc(firestore, "users", user.uid), {
+      const userDocRef = doc(firestore, "users", user.uid);
+      const userData = {
         uid: user.uid,
         name: fullName,
         email: email,
         role: role,
         avatarUrl: `https://picsum.photos/seed/${user.uid.substring(0,5)}/100/100`, // Placeholder avatar
-      });
+      };
+
+      // Create user document in Firestore
+      setDoc(userDocRef, userData)
+        .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+              path: userDocRef.path,
+              operation: 'create',
+              requestResourceData: userData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
 
       toast({
         title: "Account Created!",
