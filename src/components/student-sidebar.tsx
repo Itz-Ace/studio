@@ -21,8 +21,7 @@ import {
 } from "@/components/ui/sidebar";
 import { AppLogo } from "@/components/app-logo";
 import { Button } from "./ui/button";
-import { useAuth } from "@/firebase/client-provider";
-import { useUser } from "@/firebase/auth/use-user";
+import { useToast } from "@/hooks/use-toast";
 
 const menuItems = [
   { href: "/student/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -33,14 +32,14 @@ export default function StudentSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { state, toggleSidebar } = useSidebar();
-  const auth = useAuth();
-  const { profile } = useUser();
+  const { toast } = useToast();
 
   const handleLogout = async () => {
-    if (auth) {
-      await auth.signOut();
-      router.push("/login");
-    }
+    toast({
+      title: "Logged Out",
+      description: "You have been successfully logged out.",
+    });
+    router.push("/login");
   };
 
   return (
@@ -72,10 +71,10 @@ export default function StudentSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-             <SidebarMenuButton asChild tooltip={profile?.name || "Profile"}>
+             <SidebarMenuButton asChild tooltip={"Alice Johnson"}>
                 <Link href="#">
                     <User />
-                    <span>{profile?.name || "Loading..."}</span>
+                    <span>Alice Johnson</span>
                 </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

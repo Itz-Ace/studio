@@ -10,27 +10,13 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Users } from "lucide-react";
-import { useUser } from "@/firebase/auth/use-user";
-import { useCollection } from "@/firebase/firestore/use-collection";
-import { collection, query, where } from "firebase/firestore";
-import { useMemoFirebase, useFirestore } from "@/firebase/provider";
 import type { Class } from "@/lib/mock-data";
 import { Skeleton } from "@/components/ui/skeleton";
-import ClassStudentCount from "./class-student-count";
+import { getEnrolledStudents } from "@/lib/mock-data";
 
+export default function DashboardClient({ classes, loading }: { classes: Class[], loading: boolean }) {
 
-export default function DashboardClient() {
-  const { user, loading: userLoading } = useUser();
-  const firestore = useFirestore();
-
-  const classesQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, "classes"), where("instructor_id", "==", user.uid));
-  }, [firestore, user]);
-
-  const { data: instructorClasses, loading: classesLoading } = useCollection<Class>(classesQuery);
-
-  if (userLoading || classesLoading) {
+  if (loading) {
     return (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[...Array(3)].map((_, i) => (
@@ -51,13 +37,14 @@ export default function DashboardClient() {
     )
   }
 
-  if (instructorClasses.length === 0) {
+  if (classes.length === 0) {
     return <p>You haven't created any classes yet.</p>
   }
 
   return (
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {instructorClasses.map((cls) => {
+        {classes.map((cls) => {
+          const studentCount = getEnrolledStudents(cls.id).length;
           return (
             <Card key={cls.id}>
               <CardHeader>
@@ -67,7 +54,7 @@ export default function DashboardClient() {
               <CardContent>
                 <div className="flex items-center text-muted-foreground">
                   <Users className="h-4 w-4 mr-2" />
-                  <ClassStudentCount classId={cls.id} />
+                  <span>{studentCount} Students Enrolled</span>
                 </div>
               </CardContent>
               <CardFooter>

@@ -22,8 +22,7 @@ import {
 } from "@/components/ui/sidebar";
 import { AppLogo } from "@/components/app-logo";
 import { Button } from "./ui/button";
-import { useAuth } from "@/firebase/client-provider";
-import { useUser } from "@/firebase/auth/use-user";
+import { useToast } from "@/hooks/use-toast";
 
 const menuItems = [
   { href: "/instructor/dashboard", label: "Dashboard", icon: LayoutGrid },
@@ -35,14 +34,14 @@ export default function InstructorSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { state, toggleSidebar } = useSidebar();
-  const auth = useAuth();
-  const { profile } = useUser();
+  const { toast } = useToast();
 
   const handleLogout = async () => {
-    if (auth) {
-      await auth.signOut();
-      router.push("/login");
-    }
+    toast({
+      title: "Logged Out",
+      description: "You have been successfully logged out.",
+    });
+    router.push("/login");
   };
 
   return (
@@ -74,10 +73,10 @@ export default function InstructorSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-             <SidebarMenuButton asChild tooltip={profile?.name || "Profile"}>
+             <SidebarMenuButton asChild tooltip={"Dr. Evelyn Reed"}>
                 <Link href="#">
                     <User />
-                    <span>{profile?.name || "Loading..."}</span>
+                    <span>Dr. Evelyn Reed</span>
                 </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
