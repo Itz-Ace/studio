@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
-  BookUser,
   Smile,
   User,
   PanelLeft,
+  LogOut,
 } from "lucide-react";
 import {
   Sidebar,
@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/sidebar";
 import { AppLogo } from "@/components/app-logo";
 import { Button } from "./ui/button";
+import { useAuth } from "@/firebase/client-provider";
+import { useUser } from "@/firebase/auth/use-user";
 
 const menuItems = [
   { href: "/student/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -29,7 +31,17 @@ const menuItems = [
 
 export default function StudentSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { state, toggleSidebar } = useSidebar();
+  const auth = useAuth();
+  const { profile } = useUser();
+
+  const handleLogout = async () => {
+    if (auth) {
+      await auth.signOut();
+      router.push("/login");
+    }
+  };
 
   return (
     <Sidebar>
@@ -60,11 +72,17 @@ export default function StudentSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-             <SidebarMenuButton asChild tooltip="Profile">
+             <SidebarMenuButton asChild tooltip={profile?.name || "Profile"}>
                 <Link href="#">
                     <User />
-                    <span>Alice Johnson</span>
+                    <span>{profile?.name || "Loading..."}</span>
                 </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={handleLogout} tooltip="Logout">
+              <LogOut />
+              <span>Logout</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
