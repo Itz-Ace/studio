@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,9 +12,42 @@ import {
 } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Camera, CheckCircle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function FaceEnrollmentPage() {
   const { toast } = useToast();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState(false);
+
+  useEffect(() => {
+    const getCameraPermission = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        setHasCameraPermission(true);
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch (error) {
+        console.error('Error accessing camera:', error);
+        setHasCameraPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Camera Access Denied',
+          description: 'Please enable camera permissions in your browser settings to use this feature.',
+        });
+      }
+    };
+
+    getCameraPermission();
+
+    return () => {
+        if (videoRef.current && videoRef.current.srcObject) {
+            const stream = videoRef.current.srcObject as MediaStream;
+            stream.getTracks().forEach(track => track.stop());
+        }
+    }
+  }, [toast]);
 
   const handleEnroll = () => {
     toast({
@@ -39,15 +73,21 @@ export default function FaceEnrollmentPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="aspect-video bg-muted rounded-lg flex items-center justify-center">
-            <div className="text-center text-muted-foreground space-y-2">
-              <Camera className="h-16 w-16 mx-auto" />
-              <p>Webcam feed placeholder</p>
-            </div>
+          <div className="aspect-video bg-muted rounded-lg flex items-center justify-center overflow-hidden">
+             <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline />
           </div>
+           {!hasCameraPermission && (
+            <Alert variant="destructive" className="mt-4">
+              <Camera className="h-4 w-4" />
+              <AlertTitle>Camera Access Required</AlertTitle>
+              <AlertDescription>
+                Please allow camera access in your browser to use this feature.
+              </AlertDescription>
+            </Alert>
+          )}
         </CardContent>
         <CardFooter className="flex justify-center">
-          <Button size="lg" onClick={handleEnroll}>
+          <Button size="lg" onClick={handleEnroll} disabled={!hasCameraPermission}>
             <CheckCircle className="mr-2 h-5 w-5" />
             Capture and Save Face ID
           </Button>
